@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChronoGrid // Smart Task & Alarm Calendar</title>
+    <style>
+        :root {
+            --bg-dark: #090d16;
+            --card-bg: rgba(17, 25, 40, 0.78);
+            --modal-bg: rgba(13, 19, 33, 0.92);
+            --border-glow: rgba(0, 243, 255, 0.25);
+            --cyan: #00f3ff;
+            --sky: #38bdf8;
+            --matrix: #00ff66;
+            --danger: #ff4d6d;
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background: radial-gradient(circle at top right, #0f172a, var(--bg-dark) 65%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px 12px;
+        }
+
+        /* Header */
+        header {
+            width: 100%;
+            max-width: 960px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+            padding: 14px 20px;
+            background: var(--card-bg);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--border-glow);
+            border-radius: 14px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand h1 {
+            font-size: 1.35rem;
+            letter-spacing: 0.5px;
+            background: linear-gradient(90deg, var(--cyan), var(--sky));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-pill {
+            font-size: 0.78rem;
+            padding: 5px 12px;
+            border-radius: 20px;
+            background: rgba(0, 255, 102, 0.12);
+            border: 1px solid rgba(0, 255, 102, 0.35);
+            color: var(--matrix);
+            font-weight: 600;
+        }
+
+        /* Calendar Container */
+        .calendar-wrapper {
+            width: 100%;
+            max-width: 960px;
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-glow);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .cal-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .month-display {
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: var(--cyan);
+            text-shadow: 0 0 12px rgba(0, 243, 255, 0.3);
+        }
+
+        .nav-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        button {
+            cursor: pointer;
+            border: 1px solid var(--border-glow);
+            background: rgba(56, 189, 248, 0.12);
+            color: var(--text-main);
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            background: rgba(0, 243, 255, 0.25);
+            border-color: var(--cyan);
+            transform: translateY(-1px);
+        }
+
+        button.primary-btn {
+            background: linear-gradient(135deg, var(--cyan), var(--sky));
+            color: #06101c;
+            border: none;
+        }
+
+        button.primary-btn:hover {
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.5);
+        }
+
+        /* Calendar Grid */
+        .weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            text-align: center;
+            font-weight: 700;
+            font-size: 0.85rem;
+            color: var(--sky);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .days-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+        }
+
+        .day-cell {
+            aspect-ratio: 1 / 0.95;
+            min-height: 76px;
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            border-radius: 12px;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .day-cell:hover {
+            border-color: var(--cyan);
+            background: rgba(0, 243, 255, 0.08);
+            transform: scale(1.02);
+        }
+
+        .day-cell.empty {
+            background: transparent;
+            border: 1px dashed rgba(148, 163, 184, 0.08);
+            cursor: default;
+        }
+
+        .day-cell.empty:hover {
+            transform: none;
+            border-color: rgba(148, 163, 184, 0.08);
+        }
+
+        /* Today Highlight */
+        .day-cell.today {
+            border: 2px solid var(--matrix);
+            background: rgba(0, 255, 102, 0.08);
+            box-shadow: inset 0 0 15px rgba(0, 255, 102, 0.15);
+        }
+
+        .day-number {
+            font-size: 1rem;
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .today-badge {
+            font-size: 0.65rem;
+            background: var(--matrix);
+            color: #04130a;
+            padding: 2px 6px;
+            border-radius: 6px;
+            font-weight: 800;
+        }
+
+        .task-pills {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            margin-top: 4px;
+        }
+
+        .mini-pill {
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: rgba(0, 243, 255, 0.18);
+            border-left: 2px solid var(--cyan);
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Hovering Modal Card */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(3, 7, 18, 0.78);
+            backdrop-filter: blur(8px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 16px;
+        }
+
+        .modal-backdrop.active {
+            display: flex;
+            animation: fadeIn 0.2s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.96); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 520px;
+            max-height: 90vh;
+            overflow-y: auto;
+            background: var(--modal-bg);
+            border: 1px solid var(--cyan);
+            border-radius: 18px;
+            padding: 22px;
+            box-shadow: 0 0 40px rgba(0, 243, 255, 0.2);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+            padding-bottom: 12px;
+            margin-bottom: 16px;
+        }
+
+        .modal-header h2 {
+            font-size: 1.2rem;
+            color: var(--cyan);
+        }
+
+        .close-btn {
+            background: transparent;
+            border: none;
+            font-size: 1.4rem;
+            color: var(--text-muted);
+            padding: 2px 8px;
+        }
+
+        .close-btn:hover {
+            color: var(--danger);
+            background: transparent;
+        }
+
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--sky);
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        label span.req {
+            color: var(--danger);
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            background: rgba(15, 23, 42, 0.9);
+            color: var(--text-main);
+            font-size: 0.92rem;
+            outline: none;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--cyan);
+            box-shadow: 0 0 8px rgba(0, 243, 255, 0.25);
+        }
+
+        .row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .alarm-info-box {
+            background: rgba(0, 255, 102, 0.08);
+            border: 1px solid rgba(0, 255, 102, 0.3);
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            color: #bbf7d0;
+            margin-bottom: 14px;
+            line-height: 1.4;
+        }
+
+        /* Scheduled Task List inside Modal */
+        .task-list-section {
+            margin-top: 20px;
+            border-top: 1px solid rgba(148, 163, 184, 0.2);
+            padding-top: 14px;
+        }
+
+        .task-list-section h3 {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+
+        .task-item {
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .task-meta {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+
+        .task-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .btn-sm {
+            padding: 5px 9px;
+            font-size: 0.75rem;
+        }
+
+        .btn-alarm {
+            background: rgba(0, 255, 102, 0.15);
+            border-color: var(--matrix);
+            color: var(--matrix);
+        }
+
+        .btn-del {
+            background: rgba(255, 77, 109, 0.15);
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 640px) {
+            .calendar-wrapper {
+                padding: 12px;
+            }
+            .days-grid {
+                gap: 4px;
+            }
+            .day-cell {
+                min-height: 62px;
+                padding: 5px;
+                border-radius: 8px;
+            }
+            .day-number {
+                font-size: 0.85rem;
+            }
+            .today-badge {
+                display: none;
+            }
+            .mini-pill {
+                font-size: 0.62rem;
+                padding: 1px 4px;
+            }
+            .row-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand">
+            <h1>CHRONO//GRID</h1>
+        </div>
+        <div class="status-pill" id="serverStatus">Local Mode (Flask Ready)</div>
+    </header>
+
+    <main class="calendar-wrapper">
+        <div class="cal-controls">
+            <div class="month-display" id="monthYearLabel">November 2026</div>
+            <div class="nav-group">
+                <button id="prevYearBtn" title="Previous Year">&laquo; Year</button>
+                <button id="prevMonthBtn">&lsaquo; Prev</button>
+                <button id="todayBtn">Today</button>
+                <button id="nextMonthBtn">Next &rsaquo;</button>
+                <button id="nextYearBtn" title="Next Year">Year &raquo;</button>
+            </div>
+        </div>
+
+        <div class="weekdays">
+            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+        </div>
+        <div class="days-grid" id="daysGrid"></div>
+    </main>
+
+    <!-- Hovering Modal Card -->
+    <div class="modal-backdrop" id="taskModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="modalDateTitle">Selected Date</h2>
+                <button class="close-btn" id="closeModalBtn">&times;</button>
+            </div>
+
+            <div id="todayAlarmBanner" class="alarm-info-box" style="display: none;">
+                <strong>Today's Date Detected:</strong> Saving a task with a time will trigger an instant alarm sync prompt for your Phone/PC Clock so it rings even when this browser tab is closed.
+            </div>
+
+            <form id="taskForm">
+                <div class="form-group">
+                    <label for="taskName">Task / Alarm Name <span class="req">*</span></label>
+                    <input type="text" id="taskName" placeholder="e.g., Submit Python Assignment, Gym, Drink Water" required>
+                </div>
+
+                <div class="row-2">
+                    <div class="form-group">
+                        <label for="taskTime">Alarm Time (Optional)</label>
+                        <input type="time" id="taskTime">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="freqUnit">Repeat Frequency</label>
+                        <select id="freqUnit">
+                            <option value="once">One-Time (No Repeat)</option>
+                            <option value="hours">Every X Hours</option>
+                            <option value="days">Every X Days</option>
+                            <option value="weeks">Every X Weeks</option>
+                            <option value="months">Every X Months</option>
+                            <option value="years">Every X Years</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="row-2">
+                    <div class="form-group" id="intervalGroup" style="display: none;">
+                        <label for="freqInterval">Repeat Every (Number)</label>
+                        <input type="number" id="freqInterval" min="1" value="1">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="expiryDateTime">Expiration Date & Time (Optional)</label>
+                        <input type="datetime-local" id="expiryDateTime">
+                    </div>
+                </div>
+
+                <button type="submit" class="primary-btn" style="width: 100%; padding: 11px;">
+                    + Save Task & Configure Alarm
+                </button>
+            </form>
+
+            <div class="task-list-section">
+                <h3>Tasks Active on This Date</h3>
+                <div id="dateTaskList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- State Management (Connected to Flask /api/tasks with localStorage fallback) ---
+        let currentDate = new Date();
+        let selectedDateStr = "";
+        let tasks = [];
+        const serverStatus = document.getElementById("serverStatus");
+
+        async function loadTasksFromServer() {
+            try {
+                const res = await fetch("/api/tasks");
+                if (!res.ok) throw new Error("Server error");
+                tasks = await res.json();
+                serverStatus.textContent = "Flask + NumPy Connected";
+                serverStatus.style.color = "#00ff66";
+            } catch (err) {
+                tasks = JSON.parse(localStorage.getItem("chronogrid_tasks") || "[]");
+                serverStatus.textContent = "Offline Fallback Mode";
+            }
+            renderCalendar();
+        }
+
+        const daysGrid = document.getElementById("daysGrid");
+        const monthYearLabel = document.getElementById("monthYearLabel");
+        const taskModal = document.getElementById("taskModal");
+        const modalDateTitle = document.getElementById("modalDateTitle");
+        const todayAlarmBanner = document.getElementById("todayAlarmBanner");
+        const freqUnit = document.getElementById("freqUnit");
+        const intervalGroup = document.getElementById("intervalGroup");
+        const taskForm = document.getElementById("taskForm");
+        const dateTaskList = document.getElementById("dateTaskList");
+
+        // Format YYYY-MM-DD in local timezone
+        function formatDateKey(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+            const d = String(dateObj.getDate()).padStart(2, "0");
+            return `${y}-${m}-${d}`;
+        }
+
+        function getTodayKey() {
+            return formatDateKey(new Date());
+        }
+
+        // Toggle interval input visibility
+        freqUnit.addEventListener("change", () => {
+            intervalGroup.style.display = freqUnit.value === "once" ? "none" : "block";
+        });
+
+        // Check if a recurring or one-time task occurs on targetDateStr
+        function isTaskActiveOnDate(task, targetDateStr) {
+            const target = new Date(targetDateStr + "T23:59:59");
+            const start = new Date(task.startDate + "T00:00:00");
+
+            if (target < start) return false;
+
+            // Check expiration
+            if (task.expiry) {
+                const expDate = new Date(task.expiry);
+                const targetStartOfDay = new Date(targetDateStr + "T00:00:00");
+                if (targetStartOfDay > expDate) return false;
+            }
+
+            if (task.freqUnit === "once") {
+                return task.startDate === targetDateStr;
+            }
+
+            const interval = parseInt(task.freqInterval, 10) || 1;
+            const diffTime = target.getTime() - start.getTime();
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+            if (task.freqUnit === "hours") {
+                return true; // Repeats every few hours continuously until expiration
+            }
+            if (task.freqUnit === "days") {
+                return diffDays % interval === 0;
+            }
+            if (task.freqUnit === "weeks") {
+                return diffDays % (interval * 7) === 0;
+            }
+            if (task.freqUnit === "months") {
+                const tObj = new Date(targetDateStr + "T00:00:00");
+                const sObj = new Date(task.startDate + "T00:00:00");
+                if (tObj.getDate() !== sObj.getDate()) return false;
+                const monthsDiff = (tObj.getFullYear() - sObj.getFullYear()) * 12 + (tObj.getMonth() - sObj.getMonth());
+                return monthsDiff >= 0 && monthsDiff % interval === 0;
+            }
+            if (task.freqUnit === "years") {
+                const tObj = new Date(targetDateStr + "T00:00:00");
+                const sObj = new Date(task.startDate + "T00:00:00");
+                if (tObj.getDate() !== sObj.getDate() || tObj.getMonth() !== sObj.getMonth()) return false;
+                const yearsDiff = tObj.getFullYear() - sObj.getFullYear();
+                return yearsDiff >= 0 && yearsDiff % interval === 0;
+            }
+            return false;
+        }
+
+        // Render Calendar
+        function renderCalendar() {
+            daysGrid.innerHTML = "";
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            const todayKey = getTodayKey();
+
+            const monthNames = [
+                "January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December"
+            ];
+            monthYearLabel.textContent = `${monthNames[month]} ${year}`;
+
+            const firstDayIndex = new Date(year, month, 1).getDay();
+            const totalDays = new Date(year, month + 1, 0).getDate();
+
+            // Empty leading cells
+            for (let i = 0; i < firstDayIndex; i++) {
+                const emptyCell = document.createElement("div");
+                emptyCell.className = "day-cell empty";
+                daysGrid.appendChild(emptyCell);
+            }
+
+            // Actual date cells
+            for (let day = 1; day <= totalDays; day++) {
+                const cellDate = new Date(year, month, day);
+                const dateKey = formatDateKey(cellDate);
+                const cell = document.createElement("div");
+                cell.className = "day-cell";
+                if (dateKey === todayKey) cell.classList.add("today");
+
+                const activeTasks = tasks.filter(t => isTaskActiveOnDate(t, dateKey));
+
+                let pillsHTML = "";
+                activeTasks.slice(0, 2).forEach(t => {
+                    const timePrefix = t.time ? `${t.time} ` : "";
+                    pillsHTML += `<div class="mini-pill">${timePrefix}${escapeHTML(t.name)}</div>`;
+                });
+                if (activeTasks.length > 2) {
+                    pillsHTML += `<div class="mini-pill" style="border-color: var(--matrix);">+${activeTasks.length - 2} more</div>`;
+                }
+
+                cell.innerHTML = `
+                    <div class="day-number">
+                        <span>${day}</span>
+                        ${dateKey === todayKey ? '<span class="today-badge">TODAY</span>' : ''}
+                    </div>
+                    <div class="task-pills">${pillsHTML}</div>
+                `;
+
+                cell.addEventListener("click", () => openDateModal(dateKey));
+                daysGrid.appendChild(cell);
+            }
+        }
+
+        // Open Modal on Date Click
+        function openDateModal(dateKey) {
+            selectedDateStr = dateKey;
+            const isToday = dateKey === getTodayKey();
+            modalDateTitle.textContent = isToday ? `Today (${dateKey})` : `Schedule for ${dateKey}`;
+            todayAlarmBanner.style.display = isToday ? "block" : "none";
+            renderModalTasks();
+            taskModal.classList.add("active");
+        }
+
+        // Render Tasks inside Modal
+        function renderModalTasks() {
+            const activeTasks = tasks.filter(t => isTaskActiveOnDate(t, selectedDateStr));
+            if (activeTasks.length === 0) {
+                dateTaskList.innerHTML = `<p style="color: var(--text-muted); font-size: 0.85rem;">No tasks scheduled for this date.</p>`;
+                return;
+            }
+
+            dateTaskList.innerHTML = activeTasks.map(task => {
+                const freqText = task.freqUnit === "once"
+                    ? "One-time"
+                    : `Every ${task.freqInterval} ${task.freqUnit}`;
+                const timeText = task.time ? `Alarm: ${task.time}` : "No specific time";
+                const expText = task.expiry ? ` | Expires: ${task.expiry.replace("T", " ")}` : "";
+
+                return `
+                    <div class="task-item">
+                        <div>
+                            <strong>${escapeHTML(task.name)}</strong>
+                            <div class="task-meta">${timeText} &bull; ${freqText}${expText}</div>
+                        </div>
+                        <div class="task-actions">
+                            ${task.time ? `<button class="btn-sm btn-alarm" onclick="triggerSystemAlarmSync('${task.id}')" title="Sync to Phone/PC Native Alarm">Set Device Alarm</button>` : ''}
+                            <button class="btn-sm btn-del" onclick="deleteTask('${task.id}')">Delete</button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        // Handle Form Submission
+        taskForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const name = document.getElementById("taskName").value.trim();
+            const time = document.getElementById("taskTime").value;
+            const unit = freqUnit.value;
+            const interval = parseInt(document.getElementById("freqInterval").value, 10) || 1;
+            const expiry = document.getElementById("expiryDateTime").value;
+
+            if (!name) return;
+
+            const newTask = {
+                id: "task_" + Date.now(),
+                name: name,
+                startDate: selectedDateStr,
+                time: time || null,
+                freqUnit: unit,
+                freqInterval: interval,
+                expiry: expiry || null
+            };
+
+            await syncNewTaskToServer(newTask);
+            taskForm.reset();
+            intervalGroup.style.display = "none";
+            renderModalTasks();
+            renderCalendar();
+
+            // If task is on today's date and has a time, automatically trigger native device alarm sync
+            if (selectedDateStr === getTodayKey() && newTask.time) {
+                triggerSystemAlarmSync(newTask.id);
+            }
+        });
+
+        // Native Device Alarm Exporter (.ics with VALARM + RRULE)
+        // Allows Phone/PC Clock & Calendar apps to ring natively even when browser is closed
+        window.triggerSystemAlarmSync = function(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task || !task.time) return;
+
+            const [hh, mm] = task.time.split(":");
+            const cleanDate = task.startDate.replace(/-/g, "");
+            const dtStart = `${cleanDate}T${hh}${mm}00`;
+
+            // Build iCalendar Recurrence Rule (RRULE)
+            let rrule = "";
+            if (task.freqUnit !== "once") {
+                const freqMap = {
+                    hours: "HOURLY",
+                    days: "DAILY",
+                    weeks: "WEEKLY",
+                    months: "MONTHLY",
+                    years: "YEARLY"
+                };
+                rrule = `RRULE:FREQ=${freqMap[task.freqUnit]};INTERVAL=${task.freqInterval}`;
+                if (task.expiry) {
+                    const expClean = task.expiry.replace(/[-:]/g, "") + "00";
+                    rrule += `;UNTIL=${expClean}`;
+                }
+                rrule += "\r\n";
+            }
+
+            const icsContent = [
+                "BEGIN:VCALENDAR",
+                "VERSION:2.0",
+                "PRODID:-//ChronoGrid//AlarmSync//EN",
+                "BEGIN:VEVENT",
+                `UID:${task.id}@chronogrid.local`,
+                `DTSTAMP:${cleanDate}T000000Z`,
+                `DTSTART:${dtStart}`,
+                `SUMMARY:${task.name}`,
+                rrule.trim(),
+                "BEGIN:VALARM",
+                "TRIGGER:PT0M",
+                "ACTION:AUDIO",
+                `DESCRIPTION:${task.name}`,
+                "END:VALARM",
+                "END:VEVENT",
+                "END:VCALENDAR"
+            ].filter(Boolean).join("\r\n");
+
+            const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `${task.name.replace(/\s+/g, "_")}_alarm.ics`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        };
+
+        async function syncNewTaskToServer(newTask) {
+            try {
+                const res = await fetch("/api/tasks", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(newTask)
+                });
+                if (res.ok) {
+                    await loadTasksFromServer();
+                    return;
+                }
+            } catch (e) {}
+            tasks.push(newTask);
+            localStorage.setItem("chronogrid_tasks", JSON.stringify(tasks));
+            renderCalendar();
+        }
+
+        window.deleteTask = async function(taskId) {
+            try {
+                await fetch(`/api/tasks/${taskId}`, { method: "DELETE" });
+                await loadTasksFromServer();
+            } catch (e) {
+                tasks = tasks.filter(t => t.id !== taskId);
+                localStorage.setItem("chronogrid_tasks", JSON.stringify(tasks));
+                renderCalendar();
+            }
+            renderModalTasks();
+        };
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag]));
+        }
+
+        // Navigation Controls
+        document.getElementById("prevMonthBtn").addEventListener("click", () => {
+            currentDate.setMonth(currentDate.getMonth() - 1);
+            renderCalendar();
+        });
+        document.getElementById("nextMonthBtn").addEventListener("click", () => {
+            currentDate.setMonth(currentDate.getMonth() + 1);
+            renderCalendar();
+        });
+        document.getElementById("prevYearBtn").addEventListener("click", () => {
+            currentDate.setFullYear(currentDate.getFullYear() - 1);
+            renderCalendar();
+        });
+        document.getElementById("nextYearBtn").addEventListener("click", () => {
+            currentDate.setFullYear(currentDate.getFullYear() + 1);
+            renderCalendar();
+        });
+        document.getElementById("todayBtn").addEventListener("click", () => {
+            currentDate = new Date();
+            renderCalendar();
+        });
+
+        document.getElementById("closeModalBtn").addEventListener("click", () => {
+            taskModal.classList.remove("active");
+        });
+        taskModal.addEventListener("click", (e) => {
+            if (e.target === taskModal) taskModal.classList.remove("active");
+        });
+
+        // Initial Load
+        loadTasksFromServer();
+    </script>
+</body>
+</html>
